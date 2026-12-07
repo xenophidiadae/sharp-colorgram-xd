@@ -51,13 +51,13 @@ For decoded pixels, use `ColorExtractor.ExtractForThemes(pixels)`.
 
 `#D2CBC3` 32.4% · `#947F7D` 24.9% · `#BDAAA1` 18.3% · `#A17B71` 10.9% · `#9A7E73` 7.9% · `#DA5A5A` 5.6%
 
-![Light theme palette](docs/images/palettes/e714f49ca02c7c4b7999701e9b1f4c71-light.png)
+![Light theme palette](colorgram/docs/images/palettes/e714f49ca02c7c4b7999701e9b1f4c71-light.png)
 
 **Dark**
 
 `#ABA59D` 32.4% · `#614E4C` 24.9% · `#B5A299` 18.3% · `#6C4A42` 10.9% · `#84695F` 7.9% · `#AA2E35` 5.6%
 
-![Dark theme palette](docs/images/palettes/e714f49ca02c7c4b7999701e9b1f4c71-dark.png)
+![Dark theme palette](colorgram/docs/images/palettes/e714f49ca02c7c4b7999701e9b1f4c71-dark.png)
 
 ## Third-party notices
 
