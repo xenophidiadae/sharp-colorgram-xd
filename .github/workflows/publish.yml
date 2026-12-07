@@ -1,0 +1,36 @@
+name: Publish SharpColorgram to NuGet
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test colorgram/colorgram.sln -c Release
+
+      - name: Pack
+        run: dotnet pack colorgram/colorgram/colorgram.csproj -c Release --no-restore -p:Version=${GITHUB_REF_NAME#v} -o ./artifacts
+
+      - name: Publish to NuGet
+        uses: nuget/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push package
+        run: dotnet nuget push ./artifacts/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
