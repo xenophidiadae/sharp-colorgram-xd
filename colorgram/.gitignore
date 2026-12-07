@@ -1,0 +1,26 @@
+# .NET build and test outputs
+**/bin/
+**/obj/
+TestResults/
+*.trx
+
+# NuGet packages and local package feeds
+*.nupkg
+*.snupkg
+packages/
+
+# BenchmarkDotNet generated artifacts and logs
+BenchmarkDotNet.Artifacts/
+**/BenchmarkDotNet.Artifacts/
+**/reports/*.log
+
+# IDE and local user settings
+.vs/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# OS metadata
+.DS_Store
+Thumbs.db

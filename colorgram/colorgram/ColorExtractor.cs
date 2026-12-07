@@ -9,9 +9,111 @@ namespace Colorgram;
 public static class ColorExtractor
 {
     private const int MaxMergeDistanceCacheBytes = 8 * 1024 * 1024;
+
+    /// <summary>
+    /// Finds rare, saturated colors distinct from the normal extracted palette.
+    /// This opt-in operation performs an additional histogram pass; regular Extract calls are unchanged.
+    /// </summary>
+    public static ExtractedColor[] ExtractAccents(
+        ReadOnlySpan<Rgb24> pixels,
+        ColorExtractionOptions options,
+        int accentCount = 3,
+        int minimumPixelCount = 2,
+        double minimumProportion = 0.001,
+        float minimumChroma = 20f,
+        float minimumDistance = 12f)
+    {
+        Validate(options);
+        if (accentCount <= 0) throw new ArgumentOutOfRangeException(nameof(accentCount));
+        if (minimumPixelCount <= 0) throw new ArgumentOutOfRangeException(nameof(minimumPixelCount));
+        if (!(minimumProportion >= 0d && minimumProportion <= 1d)) throw new ArgumentOutOfRangeException(nameof(minimumProportion));
+        if (!(minimumChroma >= 0f) || !float.IsFinite(minimumChroma)) throw new ArgumentOutOfRangeException(nameof(minimumChroma));
+        if (!(minimumDistance >= 0f) || !float.IsFinite(minimumDistance)) throw new ArgumentOutOfRangeException(nameof(minimumDistance));
+        if (pixels.IsEmpty) return Array.Empty<ExtractedColor>();
+
+        ColorBucket[] buckets = ColorHistogram.Build(
+            pixels, options.IgnoreWhite, options.IgnoreBlack, pooled: true,
+            options.NearWhiteRadius, options.NearBlackRadius, out int bucketCount, out long totalWeight);
+        try
+        {
+            if (bucketCount == 0 || totalWeight == 0) return Array.Empty<ExtractedColor>();
+            // Use only the most frequent histogram bucket as a background reference. Comparing
+            // against the full extracted palette can incorrectly discard the accent itself.
+            int backgroundIndex = 0;
+            for (int i = 1; i < bucketCount; i++)
+            {
+                if (buckets[i].Count > buckets[backgroundIndex].Count)
+                {
+                    backgroundIndex = i;
+                }
+            }
+            LabColor backgroundLab = LabColor.FromRgb24(buckets[backgroundIndex].Rgb);
+
+            var candidates = new List<(ExtractedColor Color, double Score)>();
+            for (int i = 0; i < bucketCount; i++)
+            {
+                ColorBucket bucket = buckets[i];
+                double proportion = (double)bucket.Count / totalWeight;
+                if (bucket.Count < minimumPixelCount || proportion < minimumProportion) continue;
+
+                Rgb24 rgb = bucket.Rgb;
+                LabColor lab = LabColor.FromRgb24(rgb);
+                float chroma = MathF.Sqrt(lab.A * lab.A + lab.B * lab.B);
+                if (chroma < minimumChroma) continue;
+                if (lab.DeltaE2000(backgroundLab) < minimumDistance) continue;
+
+                double score = chroma * Math.Sqrt(bucket.Count);
+                candidates.Add((new ExtractedColor(rgb, proportion), score));
+            }
+
+            candidates.Sort(static (left, right) =>
+            {
+                int scoreOrder = right.Score.CompareTo(left.Score);
+                return scoreOrder != 0 ? scoreOrder : left.Color.Rgb.CompareTo(right.Color.Rgb);
+            });
+            int count = Math.Min(accentCount, candidates.Count);
+            var result = new ExtractedColor[count];
+            for (int i = 0; i < count; i++) result[i] = candidates[i].Color;
+            return result;
+        }
+        finally
+        {
+            ArrayPool<ColorBucket>.Shared.Return(buckets);
+        }
+    }
     /// <summary>Extracts up to six dominant colors using the default options.</summary>
     public static ExtractedColor[] Extract(ReadOnlySpan<Rgb24> pixels)
         => Extract(pixels, ColorExtractionOptions.Default);
+
+    /// <summary>
+    /// Extracts one shared palette and adapts its colors for light and dark themes.
+    /// Hue and chroma are retained where possible; only Lab lightness is shifted.
+    /// </summary>
+    public static ThemePalettes ExtractForThemes(ReadOnlySpan<Rgb24> pixels)
+        => ExtractForThemes(pixels, ColorExtractionOptions.Default);
+
+    /// <inheritdoc cref="ExtractForThemes(System.ReadOnlySpan{Colorgram.Rgb24})"/>
+    public static ThemePalettes ExtractForThemes(ReadOnlySpan<Rgb24> pixels, ColorExtractionOptions options)
+    {
+        ExtractedColor[] source = Extract(pixels, options);
+        var light = new ExtractedColor[source.Length];
+        var dark = new ExtractedColor[source.Length];
+        for (int i = 0; i < source.Length; i++)
+        {
+            LabColor lab = source[i].Lab;
+            // Keep already suitable colors unchanged; otherwise move them to a readable
+            // lightness range without changing their hue/chroma.
+            bool nearBlack = source[i].Rgb.IsNearBlack();
+            float lightL = nearBlack ? lab.L : Math.Clamp(lab.L, 55f, 82f);
+            // Preserve near-black colors as actual dark colors; clamping them to 35
+            // makes black appear visibly gray in the dark palette.
+            float darkL = nearBlack ? lab.L : Math.Clamp(lab.L, 35f, 68f);
+            light[i] = new ExtractedColor(new LabColor(lightL, lab.A, lab.B).ToRgb24(), source[i].Proportion);
+            dark[i] = new ExtractedColor(new LabColor(darkL, lab.A, lab.B).ToRgb24(), source[i].Proportion);
+        }
+
+        return new ThemePalettes(light, dark);
+    }
 
     /// <summary>Extracts dominant colors from tightly packed RGB pixels.</summary>
     public static ExtractedColor[] Extract(ReadOnlySpan<Rgb24> pixels, ColorExtractionOptions options)
@@ -55,6 +157,7 @@ public static class ColorExtractor
             throw new ArgumentException("RGB data must contain complete three-byte pixels.", nameof(rgb));
         }
 
+        // Rgb24 is intentionally a three-byte sequential struct; guarded by a layout test.
         return MemoryMarshal.Cast<byte, Rgb24>(rgb);
     }
 
@@ -65,7 +168,8 @@ public static class ColorExtractor
         Validate(options);
         result = Array.Empty<ExtractedColor>();
         ColorBucket[] buckets = ColorHistogram.Build(
-            pixels, options.IgnoreWhite, options.IgnoreBlack, pooled: true, out int bucketCount, out long totalWeight);
+            pixels, options.IgnoreWhite, options.IgnoreBlack, pooled: true,
+            options.NearWhiteRadius, options.NearBlackRadius, out int bucketCount, out long totalWeight);
         if (bucketCount == 0)
         {
             return 0;
@@ -419,6 +523,18 @@ public static class ColorExtractor
         {
             throw new ArgumentOutOfRangeException(nameof(options.MaxIterations), options.MaxIterations,
                 "Max iterations must be positive.");
+        }
+
+        if (options.NearWhiteRadius is < 0 or > 441)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options.NearWhiteRadius), options.NearWhiteRadius,
+                "Near-white radius must be between 0 and 441.");
+        }
+
+        if (options.NearBlackRadius is < 0 or > 441)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options.NearBlackRadius), options.NearBlackRadius,
+                "Near-black radius must be between 0 and 441.");
         }
 
         if (!(options.MergeThreshold >= 0f))

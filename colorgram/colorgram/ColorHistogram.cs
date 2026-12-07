@@ -68,13 +68,15 @@ public readonly struct ColorHistogram
     /// <summary>Builds a histogram, optionally skipping near-white and near-black pixels.</summary>
     public static ColorHistogram Create(ReadOnlySpan<Rgb24> pixels, bool ignoreWhite, bool ignoreBlack)
     {
-        ColorBucket[] buckets = Build(pixels, ignoreWhite, ignoreBlack, pooled: false, out _, out long totalCount);
+        ColorBucket[] buckets = Build(pixels, ignoreWhite, ignoreBlack, pooled: false,
+            Rgb24.NearWhiteDistance, 26, out _, out long totalCount);
         return new ColorHistogram(buckets, totalCount);
     }
 
     // The caller owns the rented buckets and must return them after consuming the populated prefix.
     internal static ColorBucket[] Build(
         ReadOnlySpan<Rgb24> pixels, bool ignoreWhite, bool ignoreBlack, bool pooled,
+        int nearWhiteRadius, int nearBlackRadius,
         out int bucketCount, out long totalCount)
     {
         bucketCount = 0;
@@ -89,6 +91,8 @@ public readonly struct ColorHistogram
         {
             Array.Clear(counts, 0, Rgb5.BucketCount);
 
+            int nearWhiteRadiusSquared = nearWhiteRadius * nearWhiteRadius;
+            int nearBlackRadiusSquared = nearBlackRadius * nearBlackRadius;
             long counted = 0;
             if (!ignoreWhite && !ignoreBlack)
             {
@@ -102,7 +106,8 @@ public readonly struct ColorHistogram
             {
                 foreach (Rgb24 pixel in pixels)
                 {
-                    if (ShouldIgnore(pixel, ignoreWhite, ignoreBlack))
+                    if (ShouldIgnore(pixel, ignoreWhite, ignoreBlack,
+                            nearWhiteRadiusSquared, nearBlackRadiusSquared))
                     {
                         continue;
                     }
@@ -142,8 +147,10 @@ public readonly struct ColorHistogram
         return Create(MemoryMarshal.Cast<byte, Rgb24>(rgb), ignoreWhite, ignoreBlack);
     }
 
-    private static bool ShouldIgnore(Rgb24 pixel, bool ignoreWhite, bool ignoreBlack)
-        => (ignoreWhite && pixel.IsNearWhite()) || (ignoreBlack && pixel.IsNearBlack());
+    private static bool ShouldIgnore(Rgb24 pixel, bool ignoreWhite, bool ignoreBlack,
+        int nearWhiteRadiusSquared, int nearBlackRadiusSquared)
+        => (ignoreWhite && pixel.IsNearWhite(nearWhiteRadiusSquared))
+            || (ignoreBlack && pixel.IsNearBlack(nearBlackRadiusSquared));
 
     private static ColorBucket[] Finish(int[] counts, long totalCount, bool pooled, out int distinctCount)
     {

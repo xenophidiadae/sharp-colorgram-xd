@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Colorgram;
 
@@ -7,8 +8,9 @@ namespace Colorgram;
 /// </summary>
 public readonly struct Rgb24 : IEquatable<Rgb24>, IComparable<Rgb24>
 {
-    /// <summary>A channel value at or above this threshold is considered "near white".</summary>
-    public const byte NearWhiteThreshold = 250;
+    /// <summary>Maximum Euclidean RGB distance from white considered "near white".</summary>
+    public const byte NearWhiteDistance = 18;
+    private const int NearWhiteDistanceSquared = NearWhiteDistance * NearWhiteDistance;
 
     /// <summary>A channel value at or below this threshold is considered "near black".</summary>
     public const byte NearBlackThreshold = 15;
@@ -30,13 +32,29 @@ public readonly struct Rgb24 : IEquatable<Rgb24>, IComparable<Rgb24>
 
     public static Rgb24 Black => new(0, 0, 0);
 
-    /// <summary>Returns <see langword="true"/> when all channels are at least 250.</summary>
+    /// <summary>Returns <see langword="true"/> when the RGB distance from pure white is at most <see cref="NearWhiteDistance"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool IsNearWhite()
-        => R >= NearWhiteThreshold && G >= NearWhiteThreshold && B >= NearWhiteThreshold;
+        => IsNearWhite(NearWhiteDistanceSquared);
+
+    /// <summary>Returns whether this color is within a squared RGB distance from pure white.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsNearWhite(int radiusSquared)
+    {
+        int dr = 255 - R;
+        int dg = 255 - G;
+        int db = 255 - B;
+        return (dr * dr) + (dg * dg) + (db * db) <= radiusSquared;
+    }
 
     /// <summary>Returns <see langword="true"/> when all channels are at most 15.</summary>
     public bool IsNearBlack()
-        => R <= NearBlackThreshold && G <= NearBlackThreshold && B <= NearBlackThreshold;
+        => IsNearBlack(NearBlackThreshold * NearBlackThreshold * 3);
+
+    /// <summary>Returns whether this color is within a squared RGB distance from pure black.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsNearBlack(int radiusSquared)
+        => (R * R) + (G * G) + (B * B) <= radiusSquared;
 
     /// <summary>Writes the three sRGB bytes into <paramref name="destination"/>.</summary>
     public void WriteRgb(Span<byte> destination)

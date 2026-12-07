@@ -217,8 +217,18 @@ public readonly struct LabColor : IEquatable<LabColor>
 
     private static byte Encode(double value)
     {
+        if (double.IsNaN(value) || value <= 0.0)
+        {
+            return 0;
+        }
+
+        if (value >= 1.0)
+        {
+            return 255;
+        }
+
         double c = value <= 0.0031308 ? 12.92 * value : 1.055 * Math.Pow(value, 1.0 / 2.4) - 0.055;
-        return (byte)Math.Clamp((int)Math.Round(c * 255.0, MidpointRounding.AwayFromZero), 0, 255);
+        return (byte)Math.Round(c * 255.0, MidpointRounding.AwayFromZero);
     }
 
     private static double PivotXyz(double value)

@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>Colorgram</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Colorgram contributors</Authors>
+    <Description>Extract dominant color palettes from RGB pixels, PNG, and JPEG images.</Description>
+    <PackageTags>color;palette;dominant-colors;image;png;jpeg</PackageTags>
+    <PackageProjectUrl>https://github.com/xenophidiadae/sharp-colorgam-xd</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/xenophidiadae/sharp-colorgam-xd</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="runtimes/**/native/*" CopyToOutputDirectory="PreserveNewest" TargetPath="%(Filename)%(Extension)" Pack="true" PackagePath="%(Identity)" />
+    <None Include="runtimes/LICENSE.libjpeg-turbo.md" Pack="true" PackagePath="licenses/libjpeg-turbo.md" />
+    <None Include="../README.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+
+</Project>

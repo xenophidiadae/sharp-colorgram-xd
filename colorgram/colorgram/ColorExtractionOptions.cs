@@ -17,11 +17,17 @@ public readonly record struct ColorExtractionOptions
     /// <summary>Maximum number of colors to return. Defaults to 6.</summary>
     public int ColorCount { get; init; } = 6;
 
-    /// <summary>Skip pixels that are near white (all channels at least 250).</summary>
+    /// <summary>Skip pixels within <see cref="Rgb24.NearWhiteDistance"/> RGB units of pure white.</summary>
     public bool IgnoreWhite { get; init; }
+
+    /// <summary>Euclidean RGB distance radius for near-white filtering. Defaults to 18.</summary>
+    public int NearWhiteRadius { get; init; } = Rgb24.NearWhiteDistance;
 
     /// <summary>Skip pixels that are near black (all channels at most 15).</summary>
     public bool IgnoreBlack { get; init; }
+
+    /// <summary>RGB distance radius for near-black filtering. Defaults to 26.</summary>
+    public int NearBlackRadius { get; init; } = 26;
 
     /// <summary>Seed for the deterministic k-means++ initialization.</summary>
     public int Seed { get; init; }
