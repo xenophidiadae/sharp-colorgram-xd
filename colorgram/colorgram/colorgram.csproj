@@ -11,8 +11,8 @@
     <Authors>Colorgram contributors</Authors>
     <Description>Extract dominant color palettes from RGB pixels, PNG, and JPEG images.</Description>
     <PackageTags>color;palette;dominant-colors;image;png;jpeg</PackageTags>
-    <PackageProjectUrl>https://github.com/xenophidiadae/sharp-colorgam-xd</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/xenophidiadae/sharp-colorgam-xd</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/xenophidiadae/sharp-colorgram-xd</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/xenophidiadae/sharp-colorgram-xd</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeContentInPack>true</IncludeContentInPack>
